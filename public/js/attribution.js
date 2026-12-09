@@ -224,9 +224,17 @@
 		});
 	}
 
+	var errorCount = 0;
+
 	function errorFor(input, message) {
 		var node = input.parentNode.querySelector('.wpfv-field-error');
-		if (!node) { node = document.createElement('span'); node.className = 'wpfv-field-error'; input.parentNode.appendChild(node); }
+		if (!node) {
+			node = document.createElement('span'); node.className = 'wpfv-field-error'; node.setAttribute('aria-live', 'polite');
+			input.parentNode.appendChild(node);
+		}
+		if (!node.id) { node.id = 'wpfv-error-' + (input.id || input.name || 'field') + '-' + (++errorCount); }
+		var described = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+		if (described.indexOf(node.id) < 0) { described.push(node.id); input.setAttribute('aria-describedby', described.join(' ')); }
 		node.textContent = message || ''; node.hidden = !message; input.setAttribute('aria-invalid', message ? 'true' : 'false');
 	}
 
@@ -269,8 +277,10 @@
 	}
 
 	function emailBlock(email, cfg) {
+		email = String(email || '').trim();
 		if (!email || email.indexOf('@') < 0) { return ''; }
 		var domain = email.split('@').pop().toLowerCase();
+		if (!domain) { return ''; }
 		if ((cfg.email_block_domains || []).map(String).map(function(v){return v.toLowerCase();}).indexOf(domain) >= 0) { return cfg.email_msg_domains; }
 		var suffixes = cfg.email_block_suffixes || []; for (var i=0;i<suffixes.length;i++) { if (suffixes[i] && domain.slice(-suffixes[i].length) === String(suffixes[i]).toLowerCase()) { return cfg.email_msg_suffixes; } }
 		var words = cfg.email_block_words || []; for (var j=0;j<words.length;j++) { if (words[j] && domain.indexOf(String(words[j]).toLowerCase()) >= 0) { return cfg.email_msg_words; } }
@@ -282,6 +292,12 @@
 	function setupValidation(form) {
 		var formId = form.getAttribute('data-wpfv-form'); var cfg = window.wpFormVault.validations && window.wpFormVault.validations[formId]; if (!cfg) return;
 		if (cfg.phone_validation) { form.querySelectorAll('input[type="tel"]').forEach(function(input){ input.addEventListener('input',function(){input.value=phoneMask(input.value); errorFor(input,'');}); }); }
+		// E-mail corporativo: mostra o erro abaixo do campo ao digitar (após uma pausa) e ao sair dele, sem esperar o envio.
+		if (cfg.email_block_enabled) { form.querySelectorAll('input[type="email"]').forEach(function(input){ var timer;
+			function check(){ window.clearTimeout(timer); errorFor(input, emailBlock(input.value, cfg)); }
+			input.addEventListener('input', function(){ window.clearTimeout(timer); timer = window.setTimeout(check, 400); });
+			input.addEventListener('blur', check);
+		}); }
 		form.addEventListener('submit', function(event){ var valid=true;
 			if(cfg.phone_validation){form.querySelectorAll('input[type="tel"]').forEach(function(input){if(input.value && input.value.replace(/\D/g,'').length<10){errorFor(input,cfg.phone_message);valid=false;}else{errorFor(input,'');}});}
 			if(cfg.email_block_enabled){form.querySelectorAll('input[type="email"]').forEach(function(input){var msg=emailBlock(input.value,cfg);errorFor(input,msg);if(msg)valid=false;});}
