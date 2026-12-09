@@ -49,6 +49,33 @@ add_filter( 'wpfv_registered_forms', function ( $forms ) {
 
 Tipos aceitos: `text`, `textarea`, `email`, `tel`, `url`, `integer`, `checkbox`, `select`, `hidden` e `file`. Em `select`, `options` é uma lista dos valores permitidos; o `value` enviado pelo HTML deve coincidir exatamente com um item dessa lista.
 
+### E-mail corporativo: label e validação imediata
+
+Em **Contatos > Formulários > Validações**, a opção **Exigir e-mail corporativo** bloqueia domínios, sufixos e palavras configurados. Com ela ativa:
+
+- os campos `email` do formulário passam a usar `corporate_label` (padrão "E-mail corporativo") e `corporate_placeholder` (padrão: o mesmo `placeholder`); desativada, voltam a `label` e `placeholder`. O painel de envios, as notificações e os mapeamentos usam o label efetivo;
+- o script do plugin mostra a mensagem configurada logo abaixo do campo enquanto o visitante digita (após uma pausa de 400 ms) e ao sair dele, e a remove quando o e-mail passa a ser aceito. O envio continua validado no navegador e no servidor.
+
+```php
+'email' => array(
+	'label'                 => 'E-mail',
+	'corporate_label'       => 'E-mail Corporativo',
+	'placeholder'           => 'Digite seu melhor e-mail',
+	'corporate_placeholder' => 'Digite seu e-mail corporativo',
+	'type'                  => 'email',
+	'required'              => true,
+),
+```
+
+Na marcação, imprima o label e o placeholder pelos helpers, para que acompanhem a opção sem alterar o tema:
+
+```php
+<label for="contato-email"><?php echo esc_html( wpfv_field_label( 'example_contact', 'email', 'E-mail' ) ); ?></label>
+<input id="contato-email" type="email" name="email" placeholder="<?php echo esc_attr( wpfv_field_placeholder( 'example_contact', 'email' ) ); ?>" required>
+```
+
+`wpfv_requires_corporate_email( $form_id )` informa se a opção está ativa. Os helpers existem a partir da 1.14.0; proteja-os com `function_exists()` se o tema precisar funcionar com versões anteriores. As mensagens de erro de campo usam `.wpfv-field-error`, criado pelo script dentro do elemento pai do campo e ligado a ele por `aria-describedby`.
+
 ### Campos de arquivo (anexos)
 
 Declare um campo `file` para receber um arquivo por campo. Use `accept` com as extensões permitidas e `max_size` com o limite em MB:

@@ -3,7 +3,7 @@
  * Plugin Name: WP FormVault
  * Plugin URI:  https://github.com/brunoalbim/wp-formvault
  * Description: Captura, valida e armazena formulários criados em código, com notificações por e-mail e webhooks configuráveis.
- * Version:     1.13.0
+ * Version:     1.14.0
  * Author:      Bruno Albim
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WPFV_VERSION', '1.13.0' );
+define( 'WPFV_VERSION', '1.14.0' );
 define( 'WPFV_FILE', __FILE__ );
 define( 'WPFV_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPFV_URL', plugin_dir_url( __FILE__ ) );
@@ -73,4 +73,45 @@ function wpfv_form_hidden_fields( $form_id ) {
 		<label>Não preencha este campo <input type="text" name="wpfv_contact_url" value="" tabindex="-1" autocomplete="off"></label>
 	</div>
 	<?php
+}
+
+/**
+ * Whether the form requires a corporate e-mail (Validações › "Exigir e-mail corporativo").
+ *
+ * @param string $form_id Registered form identifier.
+ * @return bool
+ */
+function wpfv_requires_corporate_email( $form_id ) {
+	$form = WPFV_Plugin::instance()->registry()->get( $form_id );
+	return $form ? ! empty( $form['corporate_email'] ) : false;
+}
+
+/**
+ * Effective label of a registered field. E-mail fields switch to their
+ * `corporate_label` while the corporate e-mail requirement is enabled.
+ *
+ * @param string $form_id  Registered form identifier.
+ * @param string $field_id Field key.
+ * @param string $fallback Returned when the field is not registered.
+ * @return string Plain text; escape it on output.
+ */
+function wpfv_field_label( $form_id, $field_id, $fallback = '' ) {
+	$form     = WPFV_Plugin::instance()->registry()->get( $form_id );
+	$field_id = sanitize_key( $field_id );
+	return $form && isset( $form['fields'][ $field_id ] ) ? $form['fields'][ $field_id ]['label'] : (string) $fallback;
+}
+
+/**
+ * Effective placeholder of a registered field. E-mail fields switch to their
+ * `corporate_placeholder` while the corporate e-mail requirement is enabled.
+ *
+ * @param string $form_id  Registered form identifier.
+ * @param string $field_id Field key.
+ * @param string $fallback Returned when the field is not registered.
+ * @return string Plain text; escape it on output.
+ */
+function wpfv_field_placeholder( $form_id, $field_id, $fallback = '' ) {
+	$form     = WPFV_Plugin::instance()->registry()->get( $form_id );
+	$field_id = sanitize_key( $field_id );
+	return $form && isset( $form['fields'][ $field_id ] ) ? $form['fields'][ $field_id ]['placeholder'] : (string) $fallback;
 }

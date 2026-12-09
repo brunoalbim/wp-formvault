@@ -42,7 +42,7 @@ class WPFV_Form_Registry {
 			}
 
 			$fields = isset( $form['fields'] ) && is_array( $form['fields'] ) ? $form['fields'] : array();
-			$this->forms[ $form_id ] = array(
+			$normalized = array(
 				'id'                => $form_id,
 				'name'              => isset( $form['name'] ) ? sanitize_text_field( $form['name'] ) : $form_id,
 				'description'       => isset( $form['description'] ) ? sanitize_text_field( $form['description'] ) : '',
@@ -50,6 +50,7 @@ class WPFV_Form_Registry {
 				'defaults'          => isset( $form['defaults'] ) && is_array( $form['defaults'] ) ? $form['defaults'] : array(),
 				'redirect_fragment' => isset( $form['redirect_fragment'] ) ? sanitize_title( $form['redirect_fragment'] ) : '',
 			);
+			$this->forms[ $form_id ] = $this->apply_corporate_email( $normalized );
 		}
 
 		return $this->forms;
@@ -66,6 +67,38 @@ class WPFV_Form_Registry {
 		$form_id = sanitize_key( $form_id );
 
 		return isset( $forms[ $form_id ] ) ? $forms[ $form_id ] : null;
+	}
+
+	/**
+	 * Apply the corporate e-mail requirement to the e-mail fields of a form.
+	 *
+	 * With "Exigir e-mail corporativo" enabled, each e-mail field uses its
+	 * corporate label and placeholder; disabled, it keeps the base ones. The
+	 * effective values are in `label` and `placeholder`, and the base ones in
+	 * `base_label` and `base_placeholder`, so the panel, notifications and
+	 * mappings always show the label the visitor saw.
+	 *
+	 * @param array $form Normalized form.
+	 * @return array
+	 */
+	private function apply_corporate_email( $form ) {
+		$settings  = WPFV_Settings::get_for_form( $form );
+		$corporate = ! empty( $settings['validation']['email_block_enabled'] );
+
+		$form['corporate_email'] = $corporate;
+		foreach ( $form['fields'] as $field_id => $field ) {
+			if ( 'email' !== $field['type'] ) {
+				continue;
+			}
+			$form['fields'][ $field_id ]['base_label']       = $field['label'];
+			$form['fields'][ $field_id ]['base_placeholder'] = $field['placeholder'];
+			if ( $corporate ) {
+				$form['fields'][ $field_id ]['label']       = $field['corporate_label'];
+				$form['fields'][ $field_id ]['placeholder'] = $field['corporate_placeholder'];
+			}
+		}
+
+		return $form;
 	}
 
 	/**
@@ -94,7 +127,12 @@ class WPFV_Form_Registry {
 				'type'     => $type,
 				'required' => ! empty( $field['required'] ),
 				'options'  => isset( $field['options'] ) && is_array( $field['options'] ) ? array_map( 'sanitize_text_field', $field['options'] ) : array(),
+				'placeholder' => isset( $field['placeholder'] ) ? sanitize_text_field( $field['placeholder'] ) : '',
 			);
+			if ( 'email' === $type ) {
+				$normalized[ $field_id ]['corporate_label']       = isset( $field['corporate_label'] ) && '' !== trim( (string) $field['corporate_label'] ) ? sanitize_text_field( $field['corporate_label'] ) : __( 'E-mail corporativo', 'wp-formvault' );
+				$normalized[ $field_id ]['corporate_placeholder'] = isset( $field['corporate_placeholder'] ) ? sanitize_text_field( $field['corporate_placeholder'] ) : $normalized[ $field_id ]['placeholder'];
+			}
 			if ( 'file' === $type ) {
 				$normalized[ $field_id ]['accept']   = WPFV_Attachments::normalize_extensions( isset( $field['accept'] ) ? $field['accept'] : array() );
 				$normalized[ $field_id ]['max_size'] = isset( $field['max_size'] ) && is_numeric( $field['max_size'] ) && $field['max_size'] > 0 ? (float) $field['max_size'] : WPFV_Attachments::DEFAULT_MAX_SIZE_MB;

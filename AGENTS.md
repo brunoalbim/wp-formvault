@@ -32,6 +32,11 @@ agente precisa saber antes de alterar o plugin ou integrar um tema a ele.
    use somente texto nele, sem ícones ou elementos filhos.
 5. Não use `novalidate` sem reproduzir a validação do navegador; sem ela, um
    envio vazio chega ao servidor.
+6. Em campos `email`, imprima label e placeholder com `wpfv_field_label()` e
+   `wpfv_field_placeholder()` e declare `corporate_label` (e, se quiser,
+   `corporate_placeholder`) no esquema: o plugin troca os textos quando
+   "Exigir e-mail corporativo" está ativo e valida o e-mail enquanto o
+   visitante digita. Não reproduza essa lógica no tema.
 
 ## Cache de página: problema conhecido e correção
 
