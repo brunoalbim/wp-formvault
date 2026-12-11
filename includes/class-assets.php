@@ -38,7 +38,15 @@ class WPFV_Assets {
 			}
 		}
 
-		wp_enqueue_script( 'wp-formvault-attribution-classifier', WPFV_URL . 'public/js/attribution-classifier.js', array(), WPFV_VERSION, true );
+		// Carregados com defer: rodam depois da leitura do HTML, na ordem das
+		// dependências e antes do DOMContentLoaded. Um script dependente sem
+		// defer faz o WordPress voltar ao carregamento bloqueante.
+		$script_args = array(
+			'in_footer' => true,
+			'strategy'  => 'defer',
+		);
+
+		wp_enqueue_script( 'wp-formvault-attribution-classifier', WPFV_URL . 'public/js/attribution-classifier.js', array(), WPFV_VERSION, $script_args );
 
 		$dependencies = array( 'wp-formvault-attribution-classifier' );
 		$global       = WPFV_Settings::get_global();
@@ -48,7 +56,7 @@ class WPFV_Assets {
 			$dependencies[] = 'wpfv-google-recaptcha';
 		}
 
-		wp_enqueue_script( 'wp-formvault-attribution', WPFV_URL . 'public/js/attribution.js', $dependencies, WPFV_VERSION, true );
+		wp_enqueue_script( 'wp-formvault-attribution', WPFV_URL . 'public/js/attribution.js', $dependencies, WPFV_VERSION, $script_args );
 		wp_localize_script(
 			'wp-formvault-attribution',
 			'wpFormVault',

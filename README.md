@@ -124,6 +124,8 @@ Declare um campo `file` para receber um arquivo por campo. Use `accept` com as e
 
 O helper adiciona `action`, ID do formulário, nonce, marcador temporal assinado e honeypot. O atributo `data-wpfv-form` habilita envio AJAX, avaliação do reCAPTCHA quando configurado e captura automática de página, UTMs, referenciador e identificadores de anúncio (`gclid`, `gbraid`, `wbraid`, `msclkid`, `ttclid` e `fbclid`). Sem JavaScript, o envio continua funcionando por `admin-post.php`, mas a atribuição não é inferida e um formulário protegido pelo reCAPTCHA sem token será colocado em quarentena.
 
+Os scripts do plugin (`wp-formvault-attribution-classifier` e `wp-formvault-attribution`) carregam no rodapé com `defer` desde a 1.14.1: não bloqueiam a leitura do HTML e rodam antes do `DOMContentLoaded`, na ordem das dependências. Um script do tema que dependa de `wp-formvault-attribution` deve usar `array( 'strategy' => 'defer', 'in_footer' => true )`; com um dependente bloqueante, o WordPress volta a carregar os dois scripts do plugin de forma bloqueante.
+
 ### 3. Configurar e testar
 
 1. Ative o plugin e acesse **Contatos > Formulários**.

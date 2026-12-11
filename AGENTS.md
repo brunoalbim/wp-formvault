@@ -37,6 +37,9 @@ agente precisa saber antes de alterar o plugin ou integrar um tema a ele.
    `corporate_placeholder`) no esquema: o plugin troca os textos quando
    "Exigir e-mail corporativo" está ativo e valida o e-mail enquanto o
    visitante digita. Não reproduza essa lógica no tema.
+7. Os scripts do plugin carregam com `defer` (1.14.1). Script do tema que
+   dependa de `wp-formvault-attribution` também precisa de `defer`; se for
+   bloqueante, o WordPress tira o `defer` dos scripts do plugin.
 
 ## Cache de página: problema conhecido e correção
 
