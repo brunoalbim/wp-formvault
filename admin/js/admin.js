@@ -15,6 +15,9 @@
 			document.querySelectorAll( '.wpfv-tab-panel' ).forEach( function ( panel ) {
 				panel.hidden = '#' + panel.id !== target;
 			} );
+			document.querySelectorAll( 'input[name="wpfv_active_tab"]' ).forEach( function ( input ) {
+				input.value = target.slice( 1 );
+			} );
 			if ( window.history && window.history.replaceState ) {
 				window.history.replaceState( null, '', target );
 			}
@@ -432,4 +435,82 @@
 			} );
 		}
 	}
+
+	const smtpProvider = document.getElementById( 'wpfv-smtp-provider' );
+	if ( smtpProvider ) {
+		const smtpHost = document.getElementById( 'wpfv-smtp-host' );
+		const smtpPort = document.getElementById( 'wpfv-smtp-port' );
+		const smtpEncryption = document.getElementById( 'wpfv-smtp-encryption' );
+		const smtpHint = document.getElementById( 'wpfv-smtp-hint' );
+
+		smtpProvider.addEventListener( 'change', function () {
+			const option = smtpProvider.options[ smtpProvider.selectedIndex ];
+			if ( option.dataset.host ) smtpHost.value = option.dataset.host;
+			if ( option.dataset.port ) smtpPort.value = option.dataset.port;
+			if ( option.dataset.encryption ) smtpEncryption.value = option.dataset.encryption;
+			if ( smtpHint ) smtpHint.textContent = option.dataset.hint || '';
+		} );
+
+		smtpEncryption.addEventListener( 'change', function () {
+			if ( 'ssl' === smtpEncryption.value && '587' === smtpPort.value ) smtpPort.value = '465';
+			if ( 'tls' === smtpEncryption.value && '465' === smtpPort.value ) smtpPort.value = '587';
+		} );
+	}
+
+	document.querySelectorAll( '.wpfv-smtp-test' ).forEach( function ( box ) {
+		const button = box.querySelector( '.wpfv-test-smtp' );
+		const status = box.querySelector( '.wpfv-smtp-test-status' );
+		const hint = box.querySelector( '.wpfv-smtp-test-hint' );
+		const details = box.querySelector( '.wpfv-smtp-test-details' );
+		const recipient = document.getElementById( 'wpfv-smtp-test-to' );
+		const form = box.closest( 'form' );
+		if ( ! button || ! status || ! form ) {
+			return;
+		}
+
+		button.addEventListener( 'click', function () {
+			const body = new URLSearchParams();
+			body.append( 'action', 'wpfv_test_smtp' );
+			body.append( '_ajax_nonce', window.wpfvAdmin.nonce );
+			body.append( 'smtp_test_to', recipient ? recipient.value : '' );
+			[ 'smtp_provider', 'smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_username', 'smtp_password', 'smtp_from_email', 'smtp_from_name' ].forEach( function ( name ) {
+				const input = form.querySelector( '[name="' + name + '"]' );
+				body.append( name, input ? input.value : '' );
+			} );
+			const auth = form.querySelector( '[name="smtp_auth"]' );
+			if ( auth && auth.checked ) body.append( 'smtp_auth', '1' );
+
+			button.disabled = true;
+			status.textContent = 'Enviando teste…';
+			status.style.color = '';
+			if ( hint ) hint.hidden = true;
+			if ( details ) details.hidden = true;
+
+			fetch( window.wpfvAdmin.ajaxUrl, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+				body: body.toString(),
+				credentials: 'same-origin'
+			} ).then( function ( response ) {
+				return response.json();
+			} ).then( function ( response ) {
+				const data = response.data || {};
+				status.textContent = data.message || ( response.success ? 'E-mail de teste enviado.' : 'Falha ao enviar o teste.' );
+				status.style.color = response.success ? '#008a20' : '#b32d2e';
+				if ( hint && data.hint ) {
+					hint.textContent = data.hint;
+					hint.hidden = false;
+				}
+				if ( details && data.transcript ) {
+					details.querySelector( '.wpfv-smtp-test-transcript' ).textContent = data.transcript;
+					details.hidden = false;
+				}
+			} ).catch( function () {
+				status.textContent = 'Não foi possível concluir o teste. Tente novamente.';
+				status.style.color = '#b32d2e';
+			} ).finally( function () {
+				button.disabled = false;
+			} );
+		} );
+	} );
 }() );

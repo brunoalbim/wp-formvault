@@ -14,14 +14,14 @@ class WPFV_Settings {
 	const GLOBAL_OPTION = 'wpfv_global_settings';
 
 	public static function global_defaults() {
-		return array(
+		return array_merge( WPFV_SMTP::defaults(), array(
 			'pipedrive_domain' => '', 'pipedrive_token' => '', 'brevo_api_key' => '',
 			'rdcrm_client_id' => '', 'rdcrm_client_secret' => '', 'rdcrm_access_token' => '',
 			'rdcrm_refresh_token' => '', 'rdcrm_token_expires_at' => 0,
 			'recaptcha_project_id' => '', 'recaptcha_site_key' => '', 'recaptcha_api_key' => '',
 			'logging_enabled' => true, 'log_retention_days' => 90,
 			'attachment_retention_days' => 0,
-		);
+		) );
 	}
 
 	public static function get_global() {

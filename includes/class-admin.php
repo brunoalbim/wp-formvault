@@ -42,6 +42,22 @@ class WPFV_Admin {
 		add_action( 'admin_post_wpfv_download_attachment', array( $this, 'download_attachment' ) );
 		add_action( 'admin_post_wpfv_approve_spam', array( $this, 'approve_spam' ) );
 		add_action( 'admin_notices', array( $this, 'recaptcha_health_notice' ) );
+		add_action( 'admin_notices', array( $this, 'smtp_health_notice' ) );
+	}
+
+	/** Warn when SMTP is enabled but cannot be used, so e-mails fall back to the host. */
+	public function smtp_health_notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$global = WPFV_Settings::get_global();
+		$smtp   = WPFV_SMTP::from_global( $global );
+		if ( ! $smtp['enabled'] || WPFV_SMTP::is_ready( $smtp ) ) {
+			return;
+		}
+		$message = WPFV_SMTP::incomplete_message( 'unreadable' === WPFV_SMTP::password_status( $global ) );
+		$url     = admin_url( 'admin.php?page=wpfv-settings#wpfv-settings-email' );
+		echo '<div class="notice notice-error"><p><strong>WP FormVault:</strong> ' . esc_html( $message ) . ' Enquanto isso, os e-mails do site saem pelo envio padrão da hospedagem. <a href="' . esc_url( $url ) . '">Revisar o SMTP</a></p></div>';
 	}
 
 	/** Surface provider failures without exposing credentials or request data. */
@@ -727,11 +743,13 @@ class WPFV_Admin {
 			<?php if ( isset( $_GET['rdcrm'] ) ) : ?><div class="notice notice-<?php echo 'connected'===sanitize_key(wp_unslash($_GET['rdcrm']))?'success':'warning'; ?> is-dismissible"><p><?php echo 'connected'===sanitize_key(wp_unslash($_GET['rdcrm']))?'RD CRM conectado com sucesso.':'Estado da conexão do RD CRM atualizado.'; ?></p></div><?php endif; ?>
 			<?php $rdcrm_error = get_transient( 'wpfv_rdcrm_error_' . get_current_user_id() ); if ( $rdcrm_error && false !== strpos( $rdcrm_error, '(HTTP 429)' ) ) { delete_transient( 'wpfv_rdcrm_error_' . get_current_user_id() ); $rdcrm_error = false; } if ( $rdcrm_error ) : ?><div class="notice notice-error"><p><?php echo esc_html( $rdcrm_error ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=wpfv-logs' ) ); ?>">Ver logs</a></p><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="wpfv_dismiss_rdcrm_error"><?php wp_nonce_field( 'wpfv_dismiss_rdcrm_error' ); ?><p><button type="submit" class="button">Dispensar aviso</button></p></form></div><?php endif; ?>
 			<?php if ( ! $rdcrm_error && ( new WPFV_RDCRM_API() )->connected() && isset( $rdcrm_health['status'] ) && 'error' === $rdcrm_health['status'] ) : ?><div class="notice notice-error"><p><?php echo esc_html( $rdcrm_health['message'] ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=wpfv-logs' ) ); ?>">Ver logs</a></p></div><?php endif; ?>
-			<nav class="nav-tab-wrapper" aria-label="Seções de configuração"><a href="#wpfv-settings-logs" class="nav-tab nav-tab-active wpfv-nav-tab">Logs</a><a href="#wpfv-settings-attachments" class="nav-tab wpfv-nav-tab">Anexos</a><a href="#wpfv-settings-antispam" class="nav-tab wpfv-nav-tab">Antispam</a><a href="#wpfv-settings-integrations" class="nav-tab wpfv-nav-tab">Integrações</a></nav>
+			<nav class="nav-tab-wrapper" aria-label="Seções de configuração"><a href="#wpfv-settings-email" class="nav-tab nav-tab-active wpfv-nav-tab">E-mail</a><a href="#wpfv-settings-logs" class="nav-tab wpfv-nav-tab">Logs</a><a href="#wpfv-settings-attachments" class="nav-tab wpfv-nav-tab">Anexos</a><a href="#wpfv-settings-antispam" class="nav-tab wpfv-nav-tab">Antispam</a><a href="#wpfv-settings-integrations" class="nav-tab wpfv-nav-tab">Integrações</a></nav>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'wpfv_save_global' ); ?>
 				<input type="hidden" name="action" value="wpfv_save_global_settings">
-				<section id="wpfv-settings-logs" class="wpfv-tab-panel"><div class="card wpfv-admin-card"><div class="wpfv-card-header"><h2>Logs</h2><p>Defina por quanto tempo os eventos das integrações serão mantidos.</p></div><div class="wpfv-card-body"><table class="form-table" role="presentation"><tr><th scope="row">Registro</th><td><label><input type="checkbox" name="logging_enabled" value="1" <?php checked( $s['logging_enabled'] ); ?>> Registrar eventos das integrações</label></td></tr><tr><th scope="row"><label for="wpfv-retention">Retenção</label></th><td><input id="wpfv-retention" class="small-text" type="number" min="1" max="3650" name="log_retention_days" value="<?php echo absint( $s['log_retention_days'] ); ?>"> dias</td></tr></table></div></div></section>
+				<input type="hidden" name="wpfv_active_tab" value="wpfv-settings-email">
+				<?php $this->smtp_section( $s ); ?>
+				<section id="wpfv-settings-logs" class="wpfv-tab-panel" hidden><div class="card wpfv-admin-card"><div class="wpfv-card-header"><h2>Logs</h2><p>Defina por quanto tempo os eventos das integrações serão mantidos.</p></div><div class="wpfv-card-body"><table class="form-table" role="presentation"><tr><th scope="row">Registro</th><td><label><input type="checkbox" name="logging_enabled" value="1" <?php checked( $s['logging_enabled'] ); ?>> Registrar eventos das integrações</label></td></tr><tr><th scope="row"><label for="wpfv-retention">Retenção</label></th><td><input id="wpfv-retention" class="small-text" type="number" min="1" max="3650" name="log_retention_days" value="<?php echo absint( $s['log_retention_days'] ); ?>"> dias</td></tr></table></div></div></section>
 				<section id="wpfv-settings-attachments" class="wpfv-tab-panel" hidden><div class="card wpfv-admin-card"><div class="wpfv-card-header"><h2>Anexos</h2><p>Regra geral para os arquivos recebidos por todos os formulários.</p></div><div class="wpfv-card-body"><table class="form-table" role="presentation"><tr><th scope="row"><label for="wpfv-attachment-retention">Prazo de retenção</label></th><td><input id="wpfv-attachment-retention" class="small-text" type="number" min="0" max="3650" name="attachment_retention_days" value="<?php echo absint( $s['attachment_retention_days'] ) ?: ''; ?>" placeholder="—"> dias<p class="description">Após o prazo, o arquivo é apagado e o envio mantém apenas o nome, o tamanho e a data. Deixe vazio para manter os anexos sem prazo.</p><p class="description">Os arquivos ficam em uma pasta privada (<code><?php echo esc_html( str_replace( ABSPATH, '', WPFV_Attachments::dir() ) ); ?></code>) e só podem ser baixados por administradores no detalhe do envio. Excluir um envio apaga seus anexos.</p></td></tr></table></div></div></section>
 				<section id="wpfv-settings-antispam" class="wpfv-tab-panel" hidden><div class="wpfv-settings-stack">
 					<?php if ( ! empty( $recaptcha_health['message'] ) ) : ?><div class="notice notice-<?php echo esc_attr( 'error' === $recaptcha_health['status'] ? 'error' : ( 'warning' === $recaptcha_health['status'] ? 'warning' : 'success' ) ); ?> inline"><p><?php echo esc_html( $recaptcha_health['message'] ); ?><?php if ( ! empty( $recaptcha_health['detail'] ) ) : ?> <strong>Diagnóstico:</strong> <?php echo esc_html( $recaptcha_health['detail'] ); ?>.<?php endif; ?><?php if ( ! empty( $recaptcha_health['time'] ) ) : ?> <small>Último evento: <?php echo esc_html( get_date_from_gmt( gmdate( 'Y-m-d H:i:s', absint( $recaptcha_health['time'] ) ), 'd/m/Y H:i' ) ); ?>.</small><?php endif; ?></p></div><?php endif; ?>
@@ -754,6 +772,84 @@ class WPFV_Admin {
 			</form>
 		</div>
 		<script>document.querySelectorAll('.wpfv-test').forEach(function(b){b.addEventListener('click',function(){var o=b.nextElementSibling;o.textContent='Testando…';var d=new FormData();d.append('action',b.dataset.action);d.append('_ajax_nonce','<?php echo esc_js($nonce);?>');fetch(ajaxurl,{method:'POST',body:d}).then(r=>r.json()).then(r=>{o.textContent=r.data&&r.data.message?r.data.message:(r.success?'Conexão válida.':'Falha sem detalhes.');}).catch(()=>{o.textContent='Não foi possível consultar o servidor. Verifique a conexão e tente novamente.';});});});</script><?php
+	}
+
+	/**
+	 * "E-mail" tab of Contatos › Configurações: SMTP used by every wp_mail().
+	 *
+	 * @param array $s Global settings.
+	 * @return void
+	 */
+	private function smtp_section( $s ) {
+		$presets   = WPFV_SMTP::presets();
+		$provider  = isset( $presets[ $s['smtp_provider'] ] ) ? $s['smtp_provider'] : 'other';
+		$password  = WPFV_SMTP::password_status( $s );
+		$conflicts = WPFV_SMTP::conflicts();
+		$site_name = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$user      = wp_get_current_user();
+		?>
+		<section id="wpfv-settings-email" class="wpfv-tab-panel"><div class="wpfv-settings-stack">
+			<?php if ( $conflicts ) : ?>
+				<div class="notice notice-warning inline"><p><strong>Outro plugin também controla o envio de e-mails:</strong> <?php echo esc_html( implode( ', ', $conflicts ) ); ?>. Use só um: desative o outro plugin ou deixe o SMTP desta tela desligado.</p></div>
+			<?php endif; ?>
+			<?php if ( 'unreadable' === $password && empty( $s['smtp_enabled'] ) ) : ?>
+				<div class="notice notice-error inline"><p>A senha do SMTP salva não pôde ser lida, provavelmente porque as chaves do <code>wp-config.php</code> mudaram. Digite a senha de novo e salve.</p></div>
+			<?php endif; ?>
+			<div class="card wpfv-admin-card">
+				<div class="wpfv-card-header"><h2>Envio por SMTP</h2><p>Todos os e-mails do site (formulários, WooCommerce, recuperação de senha e avisos do WordPress) passam a sair pelo servidor de e-mail configurado aqui, com usuário e senha.</p></div>
+				<div class="wpfv-card-body"><table class="form-table" role="presentation">
+					<tr><th scope="row">Ativação</th><td><label><input type="checkbox" name="smtp_enabled" value="1" <?php checked( $s['smtp_enabled'] ); ?>> Enviar os e-mails do site por SMTP</label><p class="description">Desligado, o WordPress usa o envio padrão da hospedagem.</p></td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-provider">Provedor</label></th><td>
+						<select id="wpfv-smtp-provider" name="smtp_provider" aria-describedby="wpfv-smtp-hint">
+							<?php foreach ( $presets as $key => $preset ) : ?>
+								<option value="<?php echo esc_attr( $key ); ?>" data-host="<?php echo esc_attr( $preset['host'] ); ?>" data-port="<?php echo absint( $preset['port'] ); ?>" data-encryption="<?php echo esc_attr( $preset['encryption'] ); ?>" data-hint="<?php echo esc_attr( $preset['hint'] ); ?>" <?php selected( $provider, $key ); ?>><?php echo esc_html( $preset['label'] ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description" id="wpfv-smtp-hint"><?php echo esc_html( $presets[ $provider ]['hint'] ); ?></p>
+					</td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-host">Servidor SMTP</label></th><td><input id="wpfv-smtp-host" class="regular-text code" type="text" name="smtp_host" value="<?php echo esc_attr( $s['smtp_host'] ); ?>" placeholder="smtp.seudominio.com.br" autocomplete="off" spellcheck="false"></td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-port">Porta</label></th><td><input id="wpfv-smtp-port" class="small-text" type="number" min="1" max="65535" name="smtp_port" value="<?php echo absint( $s['smtp_port'] ); ?>"></td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-encryption">Criptografia</label></th><td>
+						<select id="wpfv-smtp-encryption" name="smtp_encryption">
+							<option value="ssl" <?php selected( $s['smtp_encryption'], 'ssl' ); ?>>SSL (porta 465)</option>
+							<option value="tls" <?php selected( $s['smtp_encryption'], 'tls' ); ?>>TLS / STARTTLS (porta 587)</option>
+							<option value="none" <?php selected( $s['smtp_encryption'], 'none' ); ?>>Nenhuma</option>
+						</select>
+						<p class="description">Sem criptografia, a senha trafega aberta. Use só com servidores da própria rede.</p>
+					</td></tr>
+					<tr><th scope="row">Autenticação</th><td><label><input type="checkbox" name="smtp_auth" value="1" <?php checked( $s['smtp_auth'] ); ?>> Entrar com usuário e senha</label></td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-username">Usuário</label></th><td><input id="wpfv-smtp-username" class="regular-text" type="text" name="smtp_username" value="<?php echo esc_attr( $s['smtp_username'] ); ?>" placeholder="contato@seudominio.com.br" autocomplete="off" spellcheck="false"><p class="description">Normalmente, o e-mail completo da caixa.</p></td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-password">Senha</label></th><td>
+						<?php if ( 'constant' === $password ) : ?>
+							<input id="wpfv-smtp-password" class="regular-text" type="password" value="" placeholder="Definida no wp-config.php" disabled>
+							<p class="description">A senha vem da constante <code><?php echo esc_html( WPFV_SMTP::PASSWORD_CONSTANT ); ?></code> do <code>wp-config.php</code>.</p>
+						<?php else : ?>
+							<input id="wpfv-smtp-password" class="regular-text" type="password" name="smtp_password" value="" placeholder="<?php echo 'saved' === $password ? esc_attr( 'Senha configurada — deixe vazio para manter' ) : ''; ?>" autocomplete="new-password">
+							<p class="description">Fica criptografada no banco de dados e nunca é exibida. Para mantê-la fora do banco, defina <code>define( '<?php echo esc_html( WPFV_SMTP::PASSWORD_CONSTANT ); ?>', '…' );</code> no <code>wp-config.php</code>.</p>
+						<?php endif; ?>
+					</td></tr>
+				</table></div>
+			</div>
+			<div class="card wpfv-admin-card">
+				<div class="wpfv-card-header"><h2>Remetente</h2><p>Endereço e nome que aparecem como remetente dos e-mails do site.</p></div>
+				<div class="wpfv-card-body"><table class="form-table" role="presentation">
+					<tr><th scope="row"><label for="wpfv-smtp-from-email">E-mail do remetente</label></th><td><input id="wpfv-smtp-from-email" class="regular-text" type="email" name="smtp_from_email" value="<?php echo esc_attr( $s['smtp_from_email'] ); ?>" placeholder="Igual ao usuário" autocomplete="off"><p class="description">Todos os e-mails saem com este endereço. Use o mesmo e-mail do usuário ou um alias autorizado nessa conta: a maioria dos servidores recusa outro remetente. As respostas às notificações dos formulários continuam indo para quem preencheu.</p></td></tr>
+					<tr><th scope="row"><label for="wpfv-smtp-from-name">Nome do remetente</label></th><td><input id="wpfv-smtp-from-name" class="regular-text" type="text" name="smtp_from_name" value="<?php echo esc_attr( $s['smtp_from_name'] ); ?>" placeholder="<?php echo esc_attr( $site_name ); ?>"><p class="description">Usado quando o e-mail não define outro nome. O WooCommerce, por exemplo, mantém o nome da loja.</p></td></tr>
+				</table></div>
+			</div>
+			<div class="card wpfv-admin-card">
+				<div class="wpfv-card-header"><h2>E-mail de teste</h2><p>Envia uma mensagem com os dados desta tela, mesmo sem salvar.</p></div>
+				<div class="wpfv-card-body"><table class="form-table" role="presentation">
+					<tr><th scope="row"><label for="wpfv-smtp-test-to">Destinatário</label></th><td class="wpfv-smtp-test">
+						<input id="wpfv-smtp-test-to" class="regular-text" type="email" value="<?php echo esc_attr( $user->user_email ); ?>" autocomplete="off">
+						<p><button type="button" class="button button-secondary wpfv-test-smtp">Enviar teste</button> <span class="wpfv-connection-status wpfv-smtp-test-status" role="status" aria-live="polite"></span></p>
+						<p class="description wpfv-smtp-test-hint" hidden></p>
+						<details class="wpfv-smtp-test-details" hidden><summary>Ver conversa com o servidor</summary><pre class="wpfv-smtp-test-transcript"></pre></details>
+					</td></tr>
+				</table></div>
+			</div>
+		</div></section>
+		<?php
 	}
 
 	public function save_global_settings() {
@@ -785,12 +881,15 @@ class WPFV_Admin {
 				'logging_enabled'    => ! empty( $_POST['logging_enabled'] ),
 				'log_retention_days' => isset( $_POST['log_retention_days'] ) ? absint( $_POST['log_retention_days'] ) : 90,
 				'attachment_retention_days' => isset( $_POST['attachment_retention_days'] ) ? min( 3650, absint( $_POST['attachment_retention_days'] ) ) : 0,
-			)
+			) + WPFV_SMTP::sanitize_for_save( wp_unslash( $_POST ), $current )
 		);
 		if ( $credentials_changed ) {
 			$this->invalidate_rdcrm_catalog_cache();
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=wpfv-settings&updated=1#wpfv-settings-integrations' ) );
+		$tabs = array( 'wpfv-settings-email', 'wpfv-settings-logs', 'wpfv-settings-attachments', 'wpfv-settings-antispam', 'wpfv-settings-integrations' );
+		$tab  = isset( $_POST['wpfv_active_tab'] ) ? sanitize_key( wp_unslash( $_POST['wpfv_active_tab'] ) ) : '';
+		$tab  = in_array( $tab, $tabs, true ) ? $tab : 'wpfv-settings-email';
+		wp_safe_redirect( admin_url( 'admin.php?page=wpfv-settings&updated=1' ) . '#' . $tab );
 		exit;
 	}
 	public function test_pipedrive(){check_ajax_referer('wpfv_api_test');if(!current_user_can('manage_options')){wp_send_json_error();}$r=(new WPFV_Pipedrive_API())->test();$msg=$r['success']?'Conexão válida com o Pipedrive.':$r['error'];if($r['success']){wp_send_json_success(array('message'=>$msg));}wp_send_json_error(array('message'=>$msg));}

@@ -1,6 +1,6 @@
 # WP FormVault
 
-Plugin WordPress para registrar, validar e armazenar contatos enviados por formulários criados em código. E-mail e webhook são integrações principais; Pipedrive e Brevo são opcionais.
+Plugin WordPress para registrar, validar e armazenar contatos enviados por formulários criados em código. E-mail e webhook são integrações principais; Pipedrive e Brevo são opcionais. Desde a 1.15.0, o plugin também envia todos os e-mails do site por SMTP, sem plugin de SMTP de terceiros ([E-mail de envio (SMTP)](#e-mail-de-envio-smtp)).
 
 ## Gerar o ZIP para instalação
 
@@ -137,6 +137,33 @@ Em **Contatos > Envios**, marque as caixas de seleção dos envios (ou a do cabe
 
 Somente campos declarados no esquema são processados. Não inclua credenciais, URLs ou dados específicos de cliente no código reutilizável.
 
+## E-mail de envio (SMTP)
+
+Em **Contatos > Configurações > E-mail**, o plugin passa a enviar **todos** os e-mails do site, e não só as notificações dos formulários: WooCommerce, recuperação de senha e avisos do WordPress também. O envio usa o servidor SMTP da caixa de e-mail, com usuário e senha, pelo PHPMailer que já vem no WordPress (gancho `phpmailer_init`). Desligado, o WordPress volta ao envio padrão da hospedagem (função `mail()` do PHP).
+
+| Campo | Uso |
+|---|---|
+| Provedor | Preenche servidor, porta e criptografia: Hostinger (`smtp.hostinger.com`, 465, SSL), hospedagem com cPanel (`mail.<domínio>`, 465, SSL), Gmail/Google Workspace (`smtp.gmail.com`, 587, TLS), Microsoft 365 (`smtp.office365.com`, 587, TLS) ou Outro. |
+| Servidor, porta, criptografia | SSL na porta 465 ou TLS (STARTTLS) na 587. "Nenhuma" só para servidores da própria rede. |
+| Usuário e senha | Normalmente o e-mail completo e a senha da caixa. A senha fica criptografada no banco (chave derivada de `AUTH_KEY` e `AUTH_SALT`) e nunca volta para o navegador. |
+| E-mail do remetente | Todos os e-mails saem com este endereço (padrão: o usuário). A maioria dos servidores recusa remetente diferente da conta autenticada. O `Reply-To` das notificações continua sendo quem preencheu o formulário. |
+| Nome do remetente | Usado quando o e-mail mantém o nome padrão "WordPress" (padrão: nome do site). Nomes definidos por outros plugins, como o da loja no WooCommerce, são mantidos. |
+
+**Senha no `wp-config.php`.** Com `define( 'WPFV_SMTP_PASSWORD', '…' );`, a senha não fica no banco nem nos backups dele; o campo da tela fica bloqueado. Se as chaves `AUTH_KEY`/`AUTH_SALT` mudarem, a senha salva no banco deixa de ser lida. Isso acontece, por exemplo, ao migrar o site do preview para a produção com o UpdraftPlus, que não leva o `wp-config.php`. O painel avisa em todas as telas, e os e-mails voltam ao envio padrão da hospedagem até a senha ser digitada de novo.
+
+**E-mail de teste.** O card **E-mail de teste** envia uma mensagem com os dados da tela, mesmo sem salvar. Em caso de falha, mostra o erro, a causa provável (senha recusada, senha de app do Google, SMTP AUTH desativado no Microsoft 365, porta bloqueada pela hospedagem, certificado, remetente recusado, criptografia trocada com a porta) e a conversa com o servidor, sem os comandos do cliente, que levam a senha e o conteúdo da mensagem.
+
+**Falhas no dia a dia.** Toda falha do `wp_mail()`, com ou sem SMTP, fica em **Logs** (origem `email`) com a causa provável e a conversa com o servidor. Na notificação de um formulário, o mesmo diagnóstico aparece no histórico de entregas do envio, que pode ser reenviado.
+
+**Outro plugin de SMTP.** A aba avisa quando WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP ou outro código que substitui `wp_mail()` está ativo. Use só um.
+
+**Limites de provedor.**
+- Gmail e Google Workspace não aceitam a senha normal da conta: use uma senha de app (exige verificação em duas etapas).
+- No Microsoft 365, a autenticação por senha no SMTP precisa estar habilitada pelo administrador, e a Microsoft está desligando esse recurso. O envio por OAuth (Microsoft 365 e Google) está previsto para uma versão futura.
+- Se a hospedagem bloquear conexões de saída nas portas 465 e 587, o teste acusa o tempo esgotado. Nesse caso, peça a liberação à hospedagem.
+
+O filtro `wpfv_smtp_timeout` ajusta o tempo limite da conexão (padrão: 20 s) e a ação `wpfv_smtp_configured` recebe o PHPMailer já configurado, para ajustes como `SMTPOptions`.
+
 ## Cache de página e tokens de segurança
 
 `wpfv_form_hidden_fields()` imprime no HTML um nonce (`wpfv_nonce`) e um marcador temporal assinado (`wpfv_started_at` e `wpfv_started_sig`). Quando um plugin de cache (LiteSpeed, WP Rocket, W3TC, cache do servidor ou CDN) entrega uma cópia guardada da página, esses valores podem não valer para o visitante:
@@ -256,7 +283,7 @@ O teste é identificado por `"test": true` na raiz do JSON e pelo header `X-WP-F
 
 ## Extensão
 
-Novas integrações devem implementar `WPFV_Integration` e ser registradas pelo filtro `wpfv_integrations`. O hook `wpfv_submission_stored` só é disparado depois que o envio passa pelas proteções antispam ou é aprovado manualmente.
+Novas integrações devem implementar `WPFV_Integration` e ser registradas pelo filtro `wpfv_integrations`. Para o envio por SMTP, veja o filtro `wpfv_smtp_timeout` e a ação `wpfv_smtp_configured` em [E-mail de envio (SMTP)](#e-mail-de-envio-smtp). O hook `wpfv_submission_stored` só é disparado depois que o envio passa pelas proteções antispam ou é aprovado manualmente.
 
 ## RD Station CRM v2
 
