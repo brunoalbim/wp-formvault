@@ -100,6 +100,10 @@ gravar (`submission_id` igual a `0`). Use dados diferentes a cada teste.
 - Falhas da notificação do formulário são registradas pela integração de
   e-mail (`begin_own_delivery()`/`end_own_delivery()`); as demais, pelo
   `wp_mail_failed` do módulo, com origem `email` nos logs.
+- Outro plugin de SMTP com o SMTP do módulo desligado é um uso válido.
+  Nesse caso, `failure_hint()` aponta para o plugin responsável
+  (`conflicts()`), em vez de culpar o `mail()` da hospedagem. O e-mail de
+  teste só vale quando o `configure()` do módulo rodou (`$configured`).
 
 ## Comandos
 
