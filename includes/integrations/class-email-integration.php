@@ -115,13 +115,29 @@ class WPFV_Email_Integration implements WPFV_Integration {
 			$headers[] = sprintf( 'Reply-To: %s <%s>', $submission->primary_name, $submission->primary_email );
 		}
 
-		$sent = wp_mail( $recipients, sanitize_text_field( $subject ), implode( "<br>\n", $lines ), $headers, $files );
+		WPFV_SMTP::begin_own_delivery();
+		$sent    = wp_mail( $recipients, sanitize_text_field( $subject ), implode( "<br>\n", $lines ), $headers, $files );
+		$failure = WPFV_SMTP::end_own_delivery();
+
+		$body = array( 'recipients' => $recipients, 'attachments' => array_keys( $files ) );
+		$error = '';
+		if ( ! $sent ) {
+			$error = ! empty( $failure['message'] ) ? 'Falha no envio: ' . $failure['message'] : 'wp_mail() não confirmou o envio.';
+			if ( ! empty( $failure['hint'] ) ) {
+				$error .= ' ' . $failure['hint'];
+			}
+			if ( ! empty( $failure['mailer'] ) ) {
+				$body['mailer'] = $failure['mailer'];
+				$body['server'] = $failure['server'];
+				$body['transcript'] = $failure['transcript'];
+			}
+		}
 
 		return array(
 			'success' => (bool) $sent,
 			'code'    => $sent ? 200 : 0,
-			'body'    => array( 'recipients' => $recipients, 'attachments' => array_keys( $files ) ),
-			'error'   => $sent ? '' : 'wp_mail() não confirmou o envio.',
+			'body'    => $body,
+			'error'   => $error,
 		);
 	}
 

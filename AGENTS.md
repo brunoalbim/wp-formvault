@@ -14,6 +14,9 @@ agente precisa saber antes de alterar o plugin ou integrar um tema a ele.
   telefone/e-mail, anexos e renovação de tokens de todos os formulários com
   `data-wpfv-form`.
 - `includes/class-updater.php`: atualizações pelo painel a partir dos releases do GitHub.
+- `includes/class-smtp.php`: envio de **todos** os e-mails do site por SMTP
+  (`phpmailer_init`), senha cifrada, diagnóstico de falhas e e-mail de teste
+  (aba **E-mail** em Contatos > Configurações).
 - `admin/`: painel (**Contatos**).
 - `tests/`: testes Node do classificador de atribuição.
 
@@ -80,10 +83,29 @@ em menos de 2 s, marcador temporal inválido ou vencido, mais de 5 envios por
 IP em 10 minutos e payload idêntico em 10 minutos respondem "sucesso" sem
 gravar (`submission_id` igual a `0`). Use dados diferentes a cada teste.
 
+## SMTP
+
+- O SMTP vale para todo `wp_mail()` do site, não só para os formulários. Não
+  restrinja ao FormVault: o objetivo é dispensar plugins de SMTP de terceiros.
+- A senha nunca volta para o navegador nem vai para logs. Fica cifrada com
+  `sodium_crypto_secretbox` (chave derivada de `wp_salt( 'auth' )`) ou vem da
+  constante `WPFV_SMTP_PASSWORD`. Não troque por `sanitize_text_field()`, que
+  altera senhas com `<`, `%` ou espaços.
+- A conversa com o servidor é coletada com `SMTPDebug = 3`, e as linhas
+  `CLIENT -> SERVER` são descartadas porque levam credenciais e o conteúdo da
+  mensagem. Preserve esse filtro ao mexer no diagnóstico.
+- As mensagens de erro do PHPMailer chegam traduzidas pelo WordPress; as dicas
+  de `WPFV_SMTP::hint()` dependem das respostas do servidor na conversa, que
+  não são traduzidas. Teste novas regras em `tests/smtp_test.php`.
+- Falhas da notificação do formulário são registradas pela integração de
+  e-mail (`begin_own_delivery()`/`end_own_delivery()`); as demais, pelo
+  `wp_mail_failed` do módulo, com origem `email` nos logs.
+
 ## Comandos
 
 - PHP: `find . -name '*.php' -not -path './packages/*' -print0 | xargs -0 -n1 php -l`
-- JavaScript: `node --check public/js/attribution.js && node --test tests/attribution.test.js`
+- JavaScript: `node --check public/js/attribution.js && node --check admin/js/admin.js && node --test tests/attribution.test.js`
+- SMTP: `php tests/smtp_test.php`
 - Pacote: `./package.sh` (depois do commit; usa `git archive`).
 
 ## Versão

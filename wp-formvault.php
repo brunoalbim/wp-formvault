@@ -2,8 +2,8 @@
 /**
  * Plugin Name: WP FormVault
  * Plugin URI:  https://github.com/brunoalbim/wp-formvault
- * Description: Captura, valida e armazena formulários criados em código, com notificações por e-mail e webhooks configuráveis.
- * Version:     1.14.1
+ * Description: Captura, valida e armazena formulários criados em código, com notificações por e-mail, webhooks configuráveis e envio dos e-mails do site por SMTP.
+ * Version:     1.15.0
  * Author:      Bruno Albim
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WPFV_VERSION', '1.14.1' );
+define( 'WPFV_VERSION', '1.15.0' );
 define( 'WPFV_FILE', __FILE__ );
 define( 'WPFV_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPFV_URL', plugin_dir_url( __FILE__ ) );
@@ -27,6 +27,7 @@ define( 'WPFV_URL', plugin_dir_url( __FILE__ ) );
 require_once WPFV_DIR . 'includes/class-activator.php';
 require_once WPFV_DIR . 'includes/class-form-registry.php';
 require_once WPFV_DIR . 'includes/class-settings.php';
+require_once WPFV_DIR . 'includes/class-smtp.php';
 require_once WPFV_DIR . 'includes/class-antispam.php';
 require_once WPFV_DIR . 'includes/class-attachments.php';
 require_once WPFV_DIR . 'includes/class-recaptcha.php';

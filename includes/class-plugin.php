@@ -38,6 +38,7 @@ final class WPFV_Plugin {
 		new WPFV_Form_Tokens( $this->registry );
 		new WPFV_Assets();
 		new WPFV_Updater();
+		WPFV_SMTP::boot();
 
 		if ( is_admin() ) {
 			new WPFV_Admin( $this->registry, $repository, $manager );
