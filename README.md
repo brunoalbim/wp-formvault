@@ -4,7 +4,7 @@ Plugin WordPress para registrar, validar e armazenar contatos enviados por formu
 
 ## Gerar o ZIP para instalação
 
-Após fazer o commit das alterações, execute `./package.sh` na raiz do repositório. O script cria `wp-formvault-VERSÃO.zip` com a pasta interna `wp-formvault/`, usando apenas os arquivos do commit atual. O ZIP não inclui `.git`, o script de empacotamento nem os arquivos de configuração do Git.
+Após fazer o commit das alterações, execute `./package.sh` na raiz do repositório. O script cria `wp-formvault-VERSÃO.zip` com a pasta interna `wp-formvault/`, usando apenas os arquivos do commit atual. O ZIP não inclui `.git`, o script de empacotamento nem os arquivos de configuração do Git. O `LICENSE` vai junto.
 
 ## Atualizações automáticas
 
@@ -309,3 +309,7 @@ Funis, etapas, responsáveis e campos do RD CRM consultados no painel ficam em t
 O plugin agenda uma verificação diária pelo WP-Cron para renovar o token mesmo sem novos envios. O WP-Cron executa tarefas quando há visitas ao site; se estiver desativado ou o site passar muitos dias sem visitas, configure uma chamada ao `wp-cron.php` pelo agendador do servidor. Depois de reconectar uma integração com token inválido, use **Testar conexão** para confirmar o acesso.
 
 O access token é renovado automaticamente antes da expiração e uma resposta HTTP 401 provoca um único refresh e reenvio. Em cada envio, o plugin busca o contato pelo e-mail exato, atualiza ou cria o contato e abre uma negociação `ongoing` associada. Falhas ficam disponíveis no histórico de entregas para tentativa manual. Se somente a anotação falhar, o botão **Tentar novamente a anotação** reutiliza a negociação já criada. Nas demais etapas, como a API não fornece idempotência adequada a todo o fluxo, uma resposta perdida após uma criação remota ainda pode excepcionalmente causar duplicidade.
+
+## Licença
+
+GPL-2.0-or-later. O texto está em [LICENSE](LICENSE), que também vai no ZIP do plugin.

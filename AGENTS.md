@@ -19,6 +19,8 @@ agente precisa saber antes de alterar o plugin ou integrar um tema a ele.
   (aba **E-mail** em Contatos > Configurações).
 - `admin/`: painel (**Contatos**).
 - `tests/`: testes Node do classificador de atribuição.
+- `LICENSE`: texto da GPL v2 (a licença do cabeçalho). Vai no ZIP; não o
+  coloque no `.gitattributes` com `export-ignore`.
 
 ## Integrar um formulário (tema ou outro plugin)
 
