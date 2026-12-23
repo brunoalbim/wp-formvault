@@ -107,6 +107,16 @@ check( 'timeout=20 e STARTTLS da conversa normal não disparam dica errada', fal
 check( 'endereço inválido com ou sem SMTP', false !== strpos( WPFV_SMTP::hint( 'Invalid address:  (From): wordpress@localhost', null ), 'inválido' ) && false !== strpos( WPFV_SMTP::hint( 'Invalid address:  (to): x', $settings ), 'inválido' ) );
 check( 'falha do mail() da hospedagem', false !== strpos( WPFV_SMTP::hint( 'Could not instantiate mail function.', null ), 'Contatos › Configurações › E-mail' ) );
 
+// Who sent the failed message.
+$enabled = array( 'host' => 'smtp.x.com', 'port' => 587, 'encryption' => 'tls', 'enabled' => true );
+$off     = array_merge( $enabled, array( 'enabled' => false ) );
+check( 'falha pelo SMTP do plugin usa a conversa', false !== strpos( WPFV_SMTP::failure_hint( $base . 'SMTP ERROR: Password command failed: 535 5.7.8', $enabled, true, array() ), 'Usuário ou senha' ) );
+check( 'outro plugin de SMTP: aponta para o registro dele', false !== strpos( WPFV_SMTP::failure_hint( 'Could not instantiate mail function.', $off, false, array( 'WP Mail SMTP' ) ), 'feito por WP Mail SMTP' ) );
+check( 'outro plugin com o SMTP do FormVault ligado também aponta para ele', false !== strpos( WPFV_SMTP::failure_hint( 'x', $enabled, false, array( 'FluentSMTP' ) ), 'FluentSMTP' ) );
+check( 'SMTP ligado mas incompleto', false !== strpos( WPFV_SMTP::failure_hint( 'x', $enabled, false, array() ), 'incompleto' ) );
+check( 'senha ilegível', false !== strpos( WPFV_SMTP::failure_hint( 'x', $enabled, false, array(), true ), 'não pôde ser lida' ) );
+check( 'sem SMTP e sem outro plugin: envio da hospedagem', false !== strpos( WPFV_SMTP::failure_hint( 'Could not instantiate mail function.', $off, false, array() ), 'mail() do PHP' ) );
+
 // Presets.
 $presets = WPFV_SMTP::presets();
 check( 'modelo cPanel usa o domínio do site sem www', 'mail.cliente.com.br' === $presets['cpanel']['host'] );

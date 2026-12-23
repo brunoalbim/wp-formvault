@@ -311,19 +311,35 @@ final class WPFV_SMTP {
 		if ( ! is_wp_error( $error ) ) {
 			return;
 		}
-		$settings = self::settings();
-		$smtp     = self::$configured;
-		$message  = trim( $error->get_error_message() );
-		$data     = $error->get_error_data();
-		$data     = is_array( $data ) ? $data : array();
-		$hint     = ! $smtp && ! empty( $settings['enabled'] )
-			? self::incomplete_message( 'unreadable' === self::password_status( WPFV_Settings::get_global() ) ) . ' Este e-mail saiu pelo envio padrão da hospedagem.'
-			: self::hint( $message . "\n" . implode( "\n", self::$transcript ), $smtp ? $settings : null );
+		$settings  = self::settings();
+		$smtp      = self::$configured;
+		$message   = trim( $error->get_error_message() );
+		$data      = $error->get_error_data();
+		$data      = is_array( $data ) ? $data : array();
+		$conflicts = $smtp ? array() : self::conflicts();
+		$hint      = self::failure_hint(
+			$message . "\n" . implode( "\n", self::$transcript ),
+			$settings,
+			$smtp,
+			$conflicts,
+			! $smtp && ! empty( $settings['enabled'] ) && 'unreadable' === self::password_status( WPFV_Settings::get_global() )
+		);
+
+		if ( $smtp ) {
+			$mailer = 'smtp';
+			$server = self::server_label( $settings );
+		} elseif ( $conflicts ) {
+			$mailer = 'plugin';
+			$server = implode( ', ', $conflicts );
+		} else {
+			$mailer = 'mail';
+			$server = '';
+		}
 
 		self::$last_failure = array(
 			'message'    => $message,
-			'mailer'     => $smtp ? 'smtp' : 'mail',
-			'server'     => $smtp ? self::server_label( $settings ) : '',
+			'mailer'     => $mailer,
+			'server'     => $server,
 			'hint'       => $hint,
 			'transcript' => $smtp ? self::$transcript : array(),
 		);
@@ -347,6 +363,29 @@ final class WPFV_SMTP {
 				'transcript' => self::$last_failure['transcript'],
 			)
 		);
+	}
+
+	/**
+	 * Hint for a failed wp_mail(), according to who actually sent the message.
+	 *
+	 * @param string   $text       Error message and SMTP conversation.
+	 * @param array    $settings   Runtime SMTP settings.
+	 * @param bool     $configured Whether this plugin configured the message for SMTP.
+	 * @param string[] $conflicts  Other plugins or code that control e-mail delivery.
+	 * @param bool     $unreadable Whether the saved password could not be decrypted.
+	 * @return string
+	 */
+	public static function failure_hint( $text, $settings, $configured, $conflicts, $unreadable = false ) {
+		if ( $configured ) {
+			return self::hint( $text, $settings );
+		}
+		if ( $conflicts ) {
+			return sprintf( 'O envio é feito por %s, e não pelo SMTP do WP FormVault. Veja a causa no registro desse plugin.', implode( ', ', $conflicts ) );
+		}
+		if ( ! empty( $settings['enabled'] ) ) {
+			return self::incomplete_message( $unreadable ) . ' Este e-mail saiu pelo envio padrão da hospedagem.';
+		}
+		return self::hint( $text, null );
 	}
 
 	/**
@@ -591,7 +630,7 @@ final class WPFV_SMTP {
 		foreach ( $active as $basename ) {
 			$slug = strtok( (string) $basename, '/' );
 			if ( isset( $known[ $slug ] ) ) {
-				$found[] = $known[ $slug ];
+				$found[ $slug ] = $known[ $slug ];
 			}
 		}
 
@@ -600,8 +639,10 @@ final class WPFV_SMTP {
 			$file       = wp_normalize_path( (string) $reflection->getFileName() );
 			if ( '' !== $file && false === strpos( $file, '/wp-includes/pluggable.php' ) ) {
 				$plugins = wp_normalize_path( WP_PLUGIN_DIR ) . '/';
-				$owner   = 0 === strpos( $file, $plugins ) ? strtok( substr( $file, strlen( $plugins ) ), '/' ) : basename( dirname( $file ) );
-				$found[] = sprintf( 'outro código substituiu a função wp_mail() (%s)', $owner );
+				$owner = 0 === strpos( $file, $plugins ) ? strtok( substr( $file, strlen( $plugins ) ), '/' ) : basename( dirname( $file ) );
+				if ( ! isset( $found[ $owner ] ) ) {
+					$found[ $owner ] = sprintf( 'código em %s que substitui a função wp_mail()', $owner );
+				}
 			}
 		}
 
@@ -650,18 +691,31 @@ final class WPFV_SMTP {
 
 		self::$override     = $settings;
 		self::$last_failure = array();
+		self::$configured   = false;
 		$sent               = wp_mail( $to, $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
+		$used               = self::$configured;
 		$transcript         = self::$transcript;
 		$failure            = self::$last_failure;
 		self::$override     = null;
 
-		$data = array(
-			'message'    => $sent
-				? sprintf( 'E-mail de teste enviado para %s. Confira a caixa de entrada e o spam.', $to )
-				: 'Falha no envio: ' . ( ! empty( $failure['message'] ) ? $failure['message'] : 'wp_mail() não confirmou o envio.' ),
-			'hint'       => $sent ? '' : ( ! empty( $failure['hint'] ) ? $failure['hint'] : self::hint( implode( "\n", $transcript ), $settings ) ),
-			'transcript' => implode( "\n", $transcript ),
-		);
+		if ( ! $used ) {
+			// Another plugin took over wp_mail(): the result says nothing about this screen.
+			$conflicts = self::conflicts();
+			$sent      = false;
+			$data      = array(
+				'message'    => 'O teste não passou pelo SMTP desta tela: ' . ( $conflicts ? sprintf( 'o envio de e-mails é controlado por %s.', implode( ', ', $conflicts ) ) : 'outro código assumiu o envio de e-mails.' ),
+				'hint'       => 'Para usar o SMTP do WP FormVault, desative o outro plugin. Para usar o outro plugin, deixe o SMTP desta tela desligado e teste pelo próprio plugin.',
+				'transcript' => '',
+			);
+		} else {
+			$data = array(
+				'message'    => $sent
+					? sprintf( 'E-mail de teste enviado para %s. Confira a caixa de entrada e o spam.', $to )
+					: 'Falha no envio: ' . ( ! empty( $failure['message'] ) ? $failure['message'] : 'wp_mail() não confirmou o envio.' ),
+				'hint'       => $sent ? '' : ( ! empty( $failure['hint'] ) ? $failure['hint'] : self::hint( implode( "\n", $transcript ), $settings ) ),
+				'transcript' => implode( "\n", $transcript ),
+			);
+		}
 
 		( new WPFV_Submission_Repository() )->log(
 			$sent ? 'success' : 'error',
@@ -674,7 +728,7 @@ final class WPFV_SMTP {
 				'from'       => $from,
 				'error'      => $sent ? '' : $data['message'],
 				'hint'       => $data['hint'],
-				'transcript' => $transcript,
+				'transcript' => $used ? $transcript : array(),
 			)
 		);
 

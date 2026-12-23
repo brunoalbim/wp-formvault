@@ -789,8 +789,10 @@ class WPFV_Admin {
 		$user      = wp_get_current_user();
 		?>
 		<section id="wpfv-settings-email" class="wpfv-tab-panel"><div class="wpfv-settings-stack">
-			<?php if ( $conflicts ) : ?>
-				<div class="notice notice-warning inline"><p><strong>Outro plugin também controla o envio de e-mails:</strong> <?php echo esc_html( implode( ', ', $conflicts ) ); ?>. Use só um: desative o outro plugin ou deixe o SMTP desta tela desligado.</p></div>
+			<?php if ( $conflicts && ! empty( $s['smtp_enabled'] ) ) : ?>
+				<div class="notice notice-warning inline"><p><strong>Outro plugin também controla o envio de e-mails:</strong> <?php echo esc_html( implode( ', ', $conflicts ) ); ?>. Use só um: desative o outro plugin ou desligue o SMTP desta tela.</p></div>
+			<?php elseif ( $conflicts ) : ?>
+				<div class="notice notice-info inline"><p><strong>Os e-mails do site são enviados por <?php echo esc_html( implode( ', ', $conflicts ) ); ?>.</strong> Mantenha o SMTP desta tela desligado enquanto usar esse plugin. As notificações dos formulários continuam funcionando e passam por ele; as falhas de envio ficam no registro dele.</p></div>
 			<?php endif; ?>
 			<?php if ( 'unreadable' === $password && empty( $s['smtp_enabled'] ) ) : ?>
 				<div class="notice notice-error inline"><p>A senha do SMTP salva não pôde ser lida, provavelmente porque as chaves do <code>wp-config.php</code> mudaram. Digite a senha de novo e salve.</p></div>

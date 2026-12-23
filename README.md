@@ -155,7 +155,7 @@ Em **Contatos > Configurações > E-mail**, o plugin passa a enviar **todos** os
 
 **Falhas no dia a dia.** Toda falha do `wp_mail()`, com ou sem SMTP, fica em **Logs** (origem `email`) com a causa provável e a conversa com o servidor. Na notificação de um formulário, o mesmo diagnóstico aparece no histórico de entregas do envio, que pode ser reenviado.
 
-**Outro plugin de SMTP.** A aba avisa quando WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP ou outro código que substitui `wp_mail()` está ativo. Use só um.
+**Outro plugin de SMTP.** Para usar um recurso que o WP FormVault não tem, como envio por API (Amazon SES, SendGrid), OAuth ou registro de todos os envios, mantenha o SMTP desta aba **desligado** e ative o outro plugin. O WP FormVault continua gravando os envios e mandando as notificações pelo `wp_mail()`, e o outro plugin as entrega. Se uma notificação falhar, o histórico do envio e os Logs indicam o plugin responsável, e a causa fica no registro dele. A aba identifica WP Mail SMTP, FluentSMTP, Post SMTP, Easy WP SMTP e qualquer código que substitua `wp_mail()`. Com o SMTP desta aba ligado ao mesmo tempo, ela avisa do conflito, e o e-mail de teste informa que não passou pelo SMTP da tela. Não ligue os dois: o resultado depende da combinação.
 
 **Limites de provedor.**
 - Gmail e Google Workspace não aceitam a senha normal da conta: use uma senha de app (exige verificação em duas etapas).
